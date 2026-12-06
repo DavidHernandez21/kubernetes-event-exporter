@@ -23,10 +23,11 @@ func (f *FileConfig) Validate() error {
 }
 
 type File struct {
-	writer  io.WriteCloser
-	encoder *json.Encoder
-	layout  map[string]any
-	DeDot   bool
+	writer    io.WriteCloser
+	encoder   *json.Encoder
+	layout    map[string]any
+	templates templateSet
+	DeDot     bool
 }
 
 func NewFileSink(config *FileConfig) (*File, error) {
@@ -38,10 +39,11 @@ func NewFileSink(config *FileConfig) (*File, error) {
 	}
 
 	return &File{
-		writer:  writer,
-		encoder: json.NewEncoder(writer),
-		layout:  config.Layout,
-		DeDot:   config.DeDot,
+		writer:    writer,
+		encoder:   json.NewEncoder(writer),
+		layout:    config.Layout,
+		templates: newTemplateSet(config.Layout),
+		DeDot:     config.DeDot,
 	}, nil
 }
 
@@ -58,7 +60,7 @@ func (f *File) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 		return f.encoder.Encode(ev)
 	}
 
-	res, err := convertLayoutTemplate(f.layout, ev)
+	res, err := f.templates.convertLayoutTemplate(f.layout, ev)
 	if err != nil {
 		return err
 	}

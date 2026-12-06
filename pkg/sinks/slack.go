@@ -21,24 +21,26 @@ type SlackConfig struct {
 }
 
 type SlackSink struct {
-	cfg    *SlackConfig
-	client *slack.Client
+	cfg       *SlackConfig
+	client    *slack.Client
+	templates templateSet
 }
 
 func NewSlackSink(cfg *SlackConfig) (Sink, error) {
 	return &SlackSink{
-		cfg:    cfg,
-		client: slack.New(cfg.Token),
+		cfg:       cfg,
+		client:    slack.New(cfg.Token),
+		templates: newTemplateSet(cfg.Channel, cfg.Message, cfg.Fields, cfg.AuthorName, cfg.Color, cfg.Title, cfg.Footer),
 	}, nil
 }
 
 func (s *SlackSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
-	channel, err := GetString(ev, s.cfg.Channel)
+	channel, err := s.templates.getString(ev, s.cfg.Channel)
 	if err != nil {
 		return err
 	}
 
-	message, err := GetString(ev, s.cfg.Message)
+	message, err := s.templates.getString(ev, s.cfg.Message)
 	if err != nil {
 		return err
 	}
@@ -47,7 +49,7 @@ func (s *SlackSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 	if s.cfg.Fields != nil {
 		fields := make([]slack.AttachmentField, 0)
 		for k, v := range s.cfg.Fields {
-			fieldText, err := GetString(ev, v)
+			fieldText, err := s.templates.getString(ev, v)
 			if err != nil {
 				return err
 			}
@@ -67,25 +69,25 @@ func (s *SlackSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 		slackAttachment := slack.Attachment{
 			Fields: fields}
 		if s.cfg.AuthorName != "" {
-			slackAttachment.AuthorName, err = GetString(ev, s.cfg.AuthorName)
+			slackAttachment.AuthorName, err = s.templates.getString(ev, s.cfg.AuthorName)
 			if err != nil {
 				return err
 			}
 		}
 		if s.cfg.Color != "" {
-			slackAttachment.Color, err = GetString(ev, s.cfg.Color)
+			slackAttachment.Color, err = s.templates.getString(ev, s.cfg.Color)
 			if err != nil {
 				return err
 			}
 		}
 		if s.cfg.Title != "" {
-			slackAttachment.Title, err = GetString(ev, s.cfg.Title)
+			slackAttachment.Title, err = s.templates.getString(ev, s.cfg.Title)
 			if err != nil {
 				return err
 			}
 		}
 		if s.cfg.Footer != "" {
-			slackAttachment.Footer, err = GetString(ev, s.cfg.Footer)
+			slackAttachment.Footer, err = s.templates.getString(ev, s.cfg.Footer)
 			if err != nil {
 				return err
 			}

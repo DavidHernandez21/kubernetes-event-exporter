@@ -2,6 +2,7 @@ package sinks
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -63,6 +64,53 @@ func TestLokiSendEmitsChildHTTPSpan(t *testing.T) {
 	require.True(t, strings.HasPrefix(traceparent, "00-"))
 	assertLokiSpanAttribute(t, httpSpan, "http.request.method", "POST")
 	assertLokiSpanAttribute(t, httpSpan, "server.address", "127.0.0.1")
+}
+
+func TestLokiTemplateHeadersAndLayout(t *testing.T) {
+	type receivedRequest struct {
+		header http.Header
+		body   LokiMsg
+		err    error
+	}
+	requests := make(chan receivedRequest, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body LokiMsg
+		err := json.NewDecoder(r.Body).Decode(&body)
+		requests <- receivedRequest{header: r.Header.Clone(), body: body, err: err}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+
+	cfg := &LokiConfig{
+		URL: server.URL,
+		Headers: map[string]string{
+			"X-Rendered": "{{ .Message | upper }}",
+			"X-Invalid":  "{{",
+			"X-Missing":  "{{ .MissingField }}",
+		},
+		Layout: map[string]any{"message": "{{ .Message }}"},
+	}
+	sink, err := NewLoki(cfg)
+	require.NoError(t, err)
+	defer sink.Close()
+
+	require.NoError(t, sink.Send(context.Background(), &kube.EnhancedEvent{Message: "hello"}))
+	request := <-requests
+	require.NoError(t, request.err)
+	require.Equal(t, "HELLO", request.header.Get("X-Rendered"))
+	require.Equal(t, "{{", request.header.Get("X-Invalid"))
+	require.Equal(t, "{{ .MissingField }}", request.header.Get("X-Missing"))
+	require.Len(t, request.body.Streams, 1)
+	require.Len(t, request.body.Streams[0].Values, 1)
+	require.Len(t, request.body.Streams[0].Values[0], 2)
+	require.JSONEq(t, `{"message":"hello"}`, request.body.Streams[0].Values[0][1])
+}
+
+func TestLokiInvalidLayoutFailsOnSend(t *testing.T) {
+	sink, err := NewLoki(&LokiConfig{Layout: map[string]any{"message": "{{"}})
+	require.NoError(t, err)
+	defer sink.Close()
+	require.Error(t, sink.Send(context.Background(), &kube.EnhancedEvent{}))
 }
 
 func assertLokiSpanAttribute(t *testing.T, span tracetest.SpanStub, key, want string) {

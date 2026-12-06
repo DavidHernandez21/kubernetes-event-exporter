@@ -16,7 +16,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/modules/localstack"
 	"github.com/testcontainers/testcontainers-go/wait"
 	corev1 "k8s.io/api/core/v1"
 )
@@ -24,16 +23,16 @@ import (
 func TestSQSSinkLocalStack(t *testing.T) {
 	ctx := context.Background()
 	t.Setenv("TESTCONTAINERS_HOST_OVERRIDE", "127.0.0.1")
-	container, err := localstack.Run(
+	container, err := testcontainers.Run(
 		ctx,
-		"nahuelnucera/ministack:latest",
-		testcontainers.WithEnv(map[string]string{
-			"MINISTACK_HOST": "127.0.0.1",
-		}),
+		"ministackorg/ministack@sha256:bdd080baba64f2062a512dac90398006460ce3a529b348681537a1c32efe36c0",
+		testcontainers.WithExposedPorts("4566/tcp"),
+		testcontainers.WithEnv(map[string]string{"MINISTACK_HOST": "127.0.0.1"}),
 		testcontainers.WithWaitStrategy(
-			wait.ForHTTP("/_ministack/health").WithPort("4566/tcp").WithStatusCodeMatcher(func(code int) bool {
-				return code >= 200 && code < 300
-			}).WithStartupTimeout(2*time.Minute),
+			wait.ForHTTP("/_ministack/health").
+				WithPort("4566/tcp").
+				WithStatusCodeMatcher(func(code int) bool { return code >= 200 && code < 300 }).
+				WithStartupTimeout(2*time.Minute),
 		),
 	)
 	require.NoError(t, err)

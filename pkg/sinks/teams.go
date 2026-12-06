@@ -19,11 +19,12 @@ type TeamsConfig struct {
 }
 
 func NewTeamsSink(cfg *TeamsConfig) (Sink, error) {
-	return &Teams{cfg: cfg}, nil
+	return &Teams{cfg: cfg, templates: newTemplateSet(cfg.Layout)}, nil
 }
 
 type Teams struct {
-	cfg *TeamsConfig
+	cfg       *TeamsConfig
+	templates templateSet
 }
 
 func (w *Teams) Close() {
@@ -31,7 +32,7 @@ func (w *Teams) Close() {
 }
 
 func (w *Teams) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
-	event, err := serializeEventWithLayout(w.cfg.Layout, ev)
+	event, err := w.templates.serializeEventWithLayout(w.cfg.Layout, ev)
 	if err != nil {
 		return err
 	}

@@ -21,6 +21,7 @@ type OpsgenieConfig struct {
 type OpsgenieSink struct {
 	cfg         *OpsgenieConfig
 	alertClient *alert.Client
+	templates   templateSet
 }
 
 func NewOpsgenieSink(config *OpsgenieConfig) (Sink, error) {
@@ -44,6 +45,7 @@ func NewOpsgenieSink(config *OpsgenieConfig) (Sink, error) {
 	return &OpsgenieSink{
 		cfg:         config,
 		alertClient: alertClient,
+		templates:   newTemplateSet(config.Message, config.Alias, config.Description, config.Tags, config.Details),
 	}, nil
 }
 
@@ -52,7 +54,7 @@ func (o *OpsgenieSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 		Priority: alert.Priority(o.cfg.Priority),
 	}
 
-	msg, err := GetString(ev, o.cfg.Message)
+	msg, err := o.templates.getString(ev, o.cfg.Message)
 	if err != nil {
 		return err
 	}
@@ -60,14 +62,14 @@ func (o *OpsgenieSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 
 	// Alias is optional although highly recommended to work
 	if o.cfg.Alias != "" {
-		alias, err := GetString(ev, o.cfg.Alias)
+		alias, err := o.templates.getString(ev, o.cfg.Alias)
 		if err != nil {
 			return err
 		}
 		request.Alias = alias
 	}
 
-	description, err := GetString(ev, o.cfg.Description)
+	description, err := o.templates.getString(ev, o.cfg.Description)
 	if err != nil {
 		return err
 	}
@@ -76,7 +78,7 @@ func (o *OpsgenieSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 	if o.cfg.Tags != nil {
 		tags := make([]string, 0)
 		for _, v := range o.cfg.Tags {
-			tag, err := GetString(ev, v)
+			tag, err := o.templates.getString(ev, v)
 			if err != nil {
 				return err
 			}
@@ -88,7 +90,7 @@ func (o *OpsgenieSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 	if o.cfg.Details != nil {
 		details := make(map[string]string)
 		for k, v := range o.cfg.Details {
-			detail, err := GetString(ev, v)
+			detail, err := o.templates.getString(ev, v)
 			if err != nil {
 				return err
 			}
