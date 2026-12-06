@@ -22,8 +22,9 @@ type FirehoseConfig struct {
 }
 
 type FirehoseSink struct {
-	cfg *FirehoseConfig
-	svc firehoseAPI
+	cfg       *FirehoseConfig
+	svc       firehoseAPI
+	templates templateSet
 }
 
 func NewFirehoseSink(cfg *FirehoseConfig) (Sink, error) {
@@ -71,8 +72,9 @@ func newFirehoseSinkWithClient(cfg *FirehoseConfig, svc firehoseAPI) (Sink, erro
 	}
 
 	return &FirehoseSink{
-		cfg: cfg,
-		svc: svc,
+		cfg:       cfg,
+		svc:       svc,
+		templates: newTemplateSet(cfg.Layout),
 	}, nil
 }
 
@@ -85,7 +87,7 @@ func (f *FirehoseSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 	}
 
 	if f.cfg.Layout != nil {
-		res, err := convertLayoutTemplate(f.cfg.Layout, ev)
+		res, err := f.templates.convertLayoutTemplate(f.cfg.Layout, ev)
 		if err != nil {
 			return err
 		}

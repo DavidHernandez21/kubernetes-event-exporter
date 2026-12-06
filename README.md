@@ -451,6 +451,10 @@ data be in some format. It is designed to reduce the need for code writing. It a
 templates, with [sprig](github.com/Masterminds/sprig) library additions. It supports a recursive map definition, so that
 you can create virtually any kind of JSON to be pushed to a webhook, a Kinesis stream, SQS queue etc.
 
+Configured templates are compiled when the receiver is initialized and reused for each event. Template parse and
+execution errors are handled when the affected value is rendered; webhook and Loki headers retain their original
+value on error.
+
 ```yaml
 # ...
 receivers:

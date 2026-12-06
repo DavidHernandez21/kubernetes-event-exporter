@@ -24,7 +24,7 @@ func NewWebhook(cfg *WebhookConfig) (Sink, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to setup TLS: %w", err)
 	}
-	return &Webhook{cfg: cfg, transport: &http.Transport{
+	return &Webhook{cfg: cfg, templates: newTemplateSet(cfg.Layout, cfg.Headers), transport: &http.Transport{
 		Proxy:           http.ProxyFromEnvironment,
 		TLSClientConfig: tlsClientConfig,
 	}}, nil
@@ -33,6 +33,7 @@ func NewWebhook(cfg *WebhookConfig) (Sink, error) {
 type Webhook struct {
 	cfg       *WebhookConfig
 	transport *http.Transport
+	templates templateSet
 }
 
 func (w *Webhook) Close() {
@@ -40,7 +41,7 @@ func (w *Webhook) Close() {
 }
 
 func (w *Webhook) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
-	reqBody, err := serializeEventWithLayout(w.cfg.Layout, ev)
+	reqBody, err := w.templates.serializeEventWithLayout(w.cfg.Layout, ev)
 	if err != nil {
 		return err
 	}
@@ -52,7 +53,7 @@ func (w *Webhook) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 	req.Header.Add("Content-Type", "application/json")
 
 	for k, v := range w.cfg.Headers {
-		realValue, err := GetString(ev, v)
+		realValue, err := w.templates.getString(ev, v)
 		if err != nil {
 			log.Debug().Err(err).Msgf("parse template failed: %s", v)
 			req.Header.Add(k, v)

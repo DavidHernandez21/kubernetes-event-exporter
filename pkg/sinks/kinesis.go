@@ -18,8 +18,9 @@ type KinesisConfig struct {
 }
 
 type KinesisSink struct {
-	cfg *KinesisConfig
-	svc kinesisAPI
+	cfg       *KinesisConfig
+	svc       kinesisAPI
+	templates templateSet
 }
 
 func NewKinesisSink(cfg *KinesisConfig) (Sink, error) {
@@ -67,13 +68,14 @@ func newKinesisSinkWithClient(cfg *KinesisConfig, svc kinesisAPI) (Sink, error) 
 	}
 
 	return &KinesisSink{
-		cfg: cfg,
-		svc: svc,
+		cfg:       cfg,
+		svc:       svc,
+		templates: newTemplateSet(cfg.Layout),
 	}, nil
 }
 
 func (k *KinesisSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
-	toSend, err := serializeEventWithLayout(k.cfg.Layout, ev)
+	toSend, err := k.templates.serializeEventWithLayout(k.cfg.Layout, ev)
 	if err != nil {
 		return err
 	}

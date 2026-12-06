@@ -37,6 +37,7 @@ type Loki struct {
 	cfg       *LokiConfig
 	transport *http.Transport
 	client    *http.Client
+	templates templateSet
 }
 
 func NewLoki(cfg *LokiConfig) (Sink, error) {
@@ -55,7 +56,7 @@ func NewLoki(cfg *LokiConfig) (Sink, error) {
 		Timeout:   10 * time.Second,
 	}
 
-	return &Loki{cfg: cfg, transport: transport, client: client}, nil
+	return &Loki{cfg: cfg, transport: transport, client: client, templates: newTemplateSet(cfg.Layout, cfg.Headers)}, nil
 }
 
 func generateTimestamp() string {
@@ -63,7 +64,7 @@ func generateTimestamp() string {
 }
 
 func (l *Loki) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
-	eventBody, err := serializeEventWithLayout(l.cfg.Layout, ev)
+	eventBody, err := l.templates.serializeEventWithLayout(l.cfg.Layout, ev)
 	if err != nil {
 		return err
 	}
@@ -87,7 +88,7 @@ func (l *Loki) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 	req.Header.Set("Content-Type", "application/json")
 
 	for k, v := range l.cfg.Headers {
-		realValue, err := GetString(ev, v)
+		realValue, err := l.templates.getString(ev, v)
 		if err != nil {
 			log.Debug().Err(err).Msgf("parse template failed: %s", v)
 			req.Header.Add(k, v)

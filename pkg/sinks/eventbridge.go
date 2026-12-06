@@ -24,8 +24,9 @@ type EventBridgeConfig struct {
 }
 
 type EventBridgeSink struct {
-	cfg *EventBridgeConfig
-	svc eventbridgeAPI
+	cfg       *EventBridgeConfig
+	svc       eventbridgeAPI
+	templates templateSet
 }
 
 func NewEventBridgeSink(cfg *EventBridgeConfig) (Sink, error) {
@@ -73,8 +74,9 @@ func newEventBridgeSinkWithClient(cfg *EventBridgeConfig, svc eventbridgeAPI) (S
 	}
 
 	return &EventBridgeSink{
-		cfg: cfg,
-		svc: svc,
+		cfg:       cfg,
+		svc:       svc,
+		templates: newTemplateSet(cfg.Details),
 	}, nil
 }
 
@@ -82,7 +84,7 @@ func (s *EventBridgeSink) Send(ctx context.Context, ev *kube.EnhancedEvent) erro
 	log.Info().Msg("Sending event to EventBridge ")
 	var toSend string
 	if s.cfg.Details != nil {
-		res, err := convertLayoutTemplate(s.cfg.Details, ev)
+		res, err := s.templates.convertLayoutTemplate(s.cfg.Details, ev)
 		if err != nil {
 			return err
 		}

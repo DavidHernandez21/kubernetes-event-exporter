@@ -21,9 +21,10 @@ func (f *PipeConfig) Validate() error {
 }
 
 type Pipe struct {
-	writer  io.WriteCloser
-	encoder *json.Encoder
-	cfg     *PipeConfig
+	writer    io.WriteCloser
+	encoder   *json.Encoder
+	cfg       *PipeConfig
+	templates templateSet
 }
 
 func NewPipeSink(config *PipeConfig) (*Pipe, error) {
@@ -33,9 +34,10 @@ func NewPipeSink(config *PipeConfig) (*Pipe, error) {
 		return nil, err
 	}
 	return &Pipe{
-		writer:  f,
-		encoder: json.NewEncoder(f),
-		cfg:     config,
+		writer:    f,
+		encoder:   json.NewEncoder(f),
+		cfg:       config,
+		templates: newTemplateSet(config.Layout),
 	}, nil
 }
 
@@ -53,7 +55,7 @@ func (f *Pipe) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 		return f.encoder.Encode(ev)
 	}
 
-	res, err := convertLayoutTemplate(f.cfg.Layout, ev)
+	res, err := f.templates.convertLayoutTemplate(f.cfg.Layout, ev)
 	if err != nil {
 		return err
 	}

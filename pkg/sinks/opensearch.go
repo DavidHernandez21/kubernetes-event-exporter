@@ -53,14 +53,16 @@ func NewOpenSearch(cfg *OpenSearchConfig) (*OpenSearch, error) {
 	}
 
 	return &OpenSearch{
-		client: client,
-		cfg:    cfg,
+		client:    client,
+		cfg:       cfg,
+		templates: newTemplateSet(cfg.Layout),
 	}, nil
 }
 
 type OpenSearch struct {
-	client *opensearch.Client
-	cfg    *OpenSearchConfig
+	client    *opensearch.Client
+	cfg       *OpenSearchConfig
+	templates templateSet
 }
 
 var osRegex = regexp.MustCompile(`(?s){(.*)}`)
@@ -91,7 +93,7 @@ func (e *OpenSearch) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 		ev = &de
 	}
 	if e.cfg.Layout != nil {
-		res, err := convertLayoutTemplate(e.cfg.Layout, ev)
+		res, err := e.templates.convertLayoutTemplate(e.cfg.Layout, ev)
 		if err != nil {
 			return err
 		}

@@ -21,9 +21,10 @@ func (f *StdoutConfig) Validate() error {
 }
 
 type Stdout struct {
-	writer  io.Writer
-	encoder *json.Encoder
-	cfg     *StdoutConfig
+	writer    io.Writer
+	encoder   *json.Encoder
+	cfg       *StdoutConfig
+	templates templateSet
 }
 
 func NewStdoutSink(config *StdoutConfig) (*Stdout, error) {
@@ -31,9 +32,10 @@ func NewStdoutSink(config *StdoutConfig) (*Stdout, error) {
 	writer := logger.Writer()
 
 	return &Stdout{
-		writer:  writer,
-		encoder: json.NewEncoder(writer),
-		cfg:     config,
+		writer:    writer,
+		encoder:   json.NewEncoder(writer),
+		cfg:       config,
+		templates: newTemplateSet(config.Layout),
 	}, nil
 }
 
@@ -50,7 +52,7 @@ func (f *Stdout) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 		return f.encoder.Encode(ev)
 	}
 
-	res, err := convertLayoutTemplate(f.cfg.Layout, ev)
+	res, err := f.templates.convertLayoutTemplate(f.cfg.Layout, ev)
 	if err != nil {
 		return err
 	}

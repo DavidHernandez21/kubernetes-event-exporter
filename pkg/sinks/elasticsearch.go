@@ -66,14 +66,16 @@ func NewElasticsearch(cfg *ElasticsearchConfig) (*Elasticsearch, error) {
 	}
 
 	return &Elasticsearch{
-		client: client,
-		cfg:    cfg,
+		client:    client,
+		cfg:       cfg,
+		templates: newTemplateSet(cfg.Layout),
 	}, nil
 }
 
 type Elasticsearch struct {
-	client *elasticsearch.Client
-	cfg    *ElasticsearchConfig
+	client    *elasticsearch.Client
+	cfg       *ElasticsearchConfig
+	templates templateSet
 }
 
 var regex = regexp.MustCompile(`(?s){(.*)}`)
@@ -104,7 +106,7 @@ func (e *Elasticsearch) Send(ctx context.Context, ev *kube.EnhancedEvent) error 
 		ev = &de
 	}
 	if e.cfg.Layout != nil {
-		res, err := convertLayoutTemplate(e.cfg.Layout, ev)
+		res, err := e.templates.convertLayoutTemplate(e.cfg.Layout, ev)
 		if err != nil {
 			return err
 		}

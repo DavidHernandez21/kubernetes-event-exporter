@@ -30,8 +30,9 @@ type OpsCenterConfig struct {
 
 // OpsCenterSink is an AWS OpsCenter notifcation path.
 type OpsCenterSink struct {
-	cfg *OpsCenterConfig
-	svc opsCenterAPI
+	cfg       *OpsCenterConfig
+	svc       opsCenterAPI
+	templates templateSet
 }
 
 // NewOpsCenterSink returns a new OpsCenterSink.
@@ -82,23 +83,25 @@ func newOpsCenterSinkWithClient(cfg *OpsCenterConfig, svc opsCenterAPI) (Sink, e
 	return &OpsCenterSink{
 		cfg: cfg,
 		svc: svc,
+		templates: newTemplateSet(cfg.Title, cfg.Description, cfg.Source, cfg.Category, cfg.Severity, cfg.Priority,
+			cfg.OperationalData, cfg.Tags, cfg.RelatedOpsItems, cfg.Notifications),
 	}, nil
 }
 
 // Send ...
 func (s *OpsCenterSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 	oi := ssm.CreateOpsItemInput{}
-	t, err := GetString(ev, s.cfg.Title)
+	t, err := s.templates.getString(ev, s.cfg.Title)
 	if err != nil {
 		return err
 	}
 	oi.Title = aws.String(t)
-	d, err := GetString(ev, s.cfg.Description)
+	d, err := s.templates.getString(ev, s.cfg.Description)
 	if err != nil {
 		return err
 	}
 	oi.Description = aws.String(d)
-	su, err := GetString(ev, s.cfg.Source)
+	su, err := s.templates.getString(ev, s.cfg.Source)
 	if err != nil {
 		return err
 	}
@@ -106,7 +109,7 @@ func (s *OpsCenterSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error 
 
 	// Category is optional although highly recommended
 	if len(s.cfg.Category) != 0 {
-		c, err := GetString(ev, s.cfg.Category)
+		c, err := s.templates.getString(ev, s.cfg.Category)
 		if err != nil {
 			return err
 		}
@@ -115,7 +118,7 @@ func (s *OpsCenterSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error 
 
 	// Severity is optional although highly recommended
 	if len(s.cfg.Severity) != 0 {
-		se, err := GetString(ev, s.cfg.Severity)
+		se, err := s.templates.getString(ev, s.cfg.Severity)
 		if err != nil {
 			return err
 		}
@@ -124,7 +127,7 @@ func (s *OpsCenterSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error 
 
 	// Priority is optional although highly recommended
 	if len(s.cfg.Priority) != 0 {
-		p, err := GetString(ev, s.cfg.Priority)
+		p, err := s.templates.getString(ev, s.cfg.Priority)
 		if err != nil {
 			return err
 		}
@@ -138,7 +141,7 @@ func (s *OpsCenterSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error 
 	if s.cfg.OperationalData != nil {
 		oids := make(map[string]ssmtypes.OpsItemDataValue)
 		for k, v := range s.cfg.OperationalData {
-			dv, err := GetString(ev, v)
+			dv, err := s.templates.getString(ev, v)
 			if err != nil {
 				return err
 			}
@@ -149,7 +152,7 @@ func (s *OpsCenterSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error 
 	if s.cfg.Tags != nil {
 		tvs := make([]ssmtypes.Tag, 0)
 		for k, v := range s.cfg.Tags {
-			tv, err := GetString(ev, v)
+			tv, err := s.templates.getString(ev, v)
 			if err != nil {
 				return err
 			}
@@ -160,7 +163,7 @@ func (s *OpsCenterSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error 
 	if s.cfg.RelatedOpsItems != nil {
 		ris := make([]ssmtypes.RelatedOpsItem, 0)
 		for _, v := range s.cfg.RelatedOpsItems {
-			ri, err := GetString(ev, v)
+			ri, err := s.templates.getString(ev, v)
 			if err != nil {
 				return err
 			}
@@ -171,7 +174,7 @@ func (s *OpsCenterSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error 
 	if s.cfg.Notifications != nil {
 		ns := make([]ssmtypes.OpsItemNotification, 0)
 		for _, v := range s.cfg.Notifications {
-			n, err := GetString(ev, v)
+			n, err := s.templates.getString(ev, v)
 			if err != nil {
 				return err
 			}

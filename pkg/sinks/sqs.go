@@ -18,9 +18,10 @@ type SQSConfig struct {
 }
 
 type SQSSink struct {
-	cfg      *SQSConfig
-	svc      sqsAPI
-	queueURL string
+	cfg       *SQSConfig
+	svc       sqsAPI
+	queueURL  string
+	templates templateSet
 }
 
 type sqsAPI interface {
@@ -81,14 +82,15 @@ func newSQSSinkWithClient(ctx context.Context, cfg *SQSConfig, svc sqsAPI) (Sink
 	}
 
 	return &SQSSink{
-		cfg:      cfg,
-		svc:      svc,
-		queueURL: aws.ToString(out.QueueUrl),
+		cfg:       cfg,
+		svc:       svc,
+		queueURL:  aws.ToString(out.QueueUrl),
+		templates: newTemplateSet(cfg.Layout),
 	}, nil
 }
 
 func (s *SQSSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
-	toSend, e := serializeEventWithLayout(s.cfg.Layout, ev)
+	toSend, e := s.templates.serializeEventWithLayout(s.cfg.Layout, ev)
 	if e != nil {
 		return e
 	}

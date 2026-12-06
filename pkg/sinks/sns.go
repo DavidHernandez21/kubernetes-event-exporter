@@ -18,8 +18,9 @@ type SNSConfig struct {
 }
 
 type SNSSink struct {
-	cfg *SNSConfig
-	svc snsAPI
+	cfg       *SNSConfig
+	svc       snsAPI
+	templates templateSet
 }
 
 type snsAPI interface {
@@ -67,13 +68,14 @@ func newSNSSinkWithClient(cfg *SNSConfig, svc snsAPI) (Sink, error) {
 	}
 
 	return &SNSSink{
-		cfg: cfg,
-		svc: svc,
+		cfg:       cfg,
+		svc:       svc,
+		templates: newTemplateSet(cfg.Layout),
 	}, nil
 }
 
 func (s *SNSSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
-	toSend, e := serializeEventWithLayout(s.cfg.Layout, ev)
+	toSend, e := s.templates.serializeEventWithLayout(s.cfg.Layout, ev)
 	if e != nil {
 		return e
 	}

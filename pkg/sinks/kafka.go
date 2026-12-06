@@ -49,9 +49,10 @@ type KafkaEncoder interface {
 
 // KafkaSink is a sink that sends events to a Kafka topic
 type KafkaSink struct {
-	producer sarama.SyncProducer
-	cfg      *KafkaConfig
-	encoder  KafkaEncoder
+	producer  sarama.SyncProducer
+	cfg       *KafkaConfig
+	encoder   KafkaEncoder
+	templates templateSet
 }
 
 var CompressionCodecs = map[string]sarama.CompressionCodec{
@@ -80,9 +81,10 @@ func NewKafkaSink(cfg *KafkaConfig) (Sink, error) {
 	}
 
 	return &KafkaSink{
-		producer: producer,
-		cfg:      cfg,
-		encoder:  avro,
+		producer:  producer,
+		cfg:       cfg,
+		encoder:   avro,
+		templates: newTemplateSet(cfg.Layout),
 	}, nil
 }
 
@@ -91,7 +93,7 @@ func (k *KafkaSink) Send(ctx context.Context, ev *kube.EnhancedEvent) error {
 	var toSend []byte
 
 	if k.cfg.Layout != nil {
-		res, err := convertLayoutTemplate(k.cfg.Layout, ev)
+		res, err := k.templates.convertLayoutTemplate(k.cfg.Layout, ev)
 		if err != nil {
 			return err
 		}
