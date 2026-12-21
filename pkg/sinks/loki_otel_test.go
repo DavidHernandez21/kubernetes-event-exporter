@@ -15,6 +15,7 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 )
 
 var lokiTestSpanExporter *tracetest.InMemoryExporter
@@ -50,14 +51,18 @@ func TestLokiSendEmitsChildHTTPSpan(t *testing.T) {
 	spans := lokiTestSpanExporter.GetSpans()
 	require.Len(t, spans, 2)
 	var parent, httpSpan tracetest.SpanStub
+	var foundParent, foundHTTP bool
 	for _, candidate := range spans {
-		if strings.HasPrefix(candidate.Name, "HTTP ") {
-			httpSpan = candidate
-		} else {
-			parent = candidate
+		switch {
+		case candidate.Name == "kubernetes.event.sink":
+			parent, foundParent = candidate, true
+		case candidate.SpanKind == trace.SpanKindClient:
+			httpSpan, foundHTTP = candidate, true
 		}
 	}
 
+	require.True(t, foundParent, "parent span not found")
+	require.True(t, foundHTTP, "HTTP client span not found")
 	require.Equal(t, parent.SpanContext.TraceID(), httpSpan.SpanContext.TraceID())
 	require.Equal(t, parent.SpanContext.SpanID(), httpSpan.Parent.SpanID())
 	require.NotEmpty(t, traceparent)
