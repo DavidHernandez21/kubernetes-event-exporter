@@ -27,7 +27,7 @@ func TestKinesisSinkLocalStack(t *testing.T) {
 	t.Setenv("TESTCONTAINERS_HOST_OVERRIDE", "127.0.0.1")
 	container, err := testcontainers.Run(
 		ctx,
-		"ministackorg/ministack@sha256:bdd080baba64f2062a512dac90398006460ce3a529b348681537a1c32efe36c0",
+		"ministackorg/ministack@sha256:d3f04c90410904950fd5f9d632423aeb00a07fff1ff96c26aeef486072704d58",
 		testcontainers.WithExposedPorts("4566/tcp"),
 		testcontainers.WithEnv(map[string]string{"MINISTACK_HOST": "127.0.0.1"}),
 		testcontainers.WithWaitStrategy(

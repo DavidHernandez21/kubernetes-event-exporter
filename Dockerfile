@@ -1,5 +1,5 @@
-# 1.27.4 trixie
-FROM golang@sha256:430985542100b871e108ccc00e8dcc5eef08ca14ee5825e98ebf563d8ffec4ee  AS builder
+# 1.27.5 trixie
+FROM golang@sha256:187ee4553ae5186379f8d809ee20c9d2936de4d3054a5deedc189ec6128be5f2  AS builder
 
 ARG VERSION
 ENV PKG=github.com/DavidHernandez21/kubernetes-event-exporter/pkg
