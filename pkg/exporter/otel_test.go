@@ -15,6 +15,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
+	"go.opentelemetry.io/otel/trace/noop"
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -61,6 +62,47 @@ func TestOnEventEmitsEventSpan(t *testing.T) {
 	require.Equal(t, trace.SpanKindInternal, route.SpanKind)
 	require.Equal(t, span.SpanContext.TraceID(), route.SpanContext.TraceID())
 	require.Equal(t, span.SpanContext.SpanID(), route.Parent.SpanID())
+}
+
+type nonRecordingTracer struct {
+	trace.Tracer
+	attributesSet *bool
+}
+
+func (t nonRecordingTracer) Start(ctx context.Context, name string, opts ...trace.SpanStartOption) (context.Context, trace.Span) {
+	ctx, span := t.Tracer.Start(ctx, name, opts...)
+	return ctx, nonRecordingSpan{Span: span, attributesSet: t.attributesSet}
+}
+
+type nonRecordingSpan struct {
+	trace.Span
+	attributesSet *bool
+}
+
+func (s nonRecordingSpan) SetAttributes(...attribute.KeyValue) {
+	*s.attributesSet = true
+}
+
+func TestOnEventSkipsAttributesForNonRecordingSpan(t *testing.T) {
+	var attributesSet bool
+	previous := tracer
+	tracer = nonRecordingTracer{
+		Tracer:        noop.NewTracerProvider().Tracer("test"),
+		attributesSet: &attributesSet,
+	}
+	t.Cleanup(func() { tracer = previous })
+
+	registry := &testReceiverRegistry{}
+	engine := &Engine{
+		Route:              Route{Match: []Rule{{Receiver: "sink"}}},
+		Registry:           registry,
+		emitObjectMetadata: true,
+	}
+	event := &kube.EnhancedEvent{Message: "test"}
+	engine.OnEvent(event)
+
+	require.False(t, attributesSet)
+	require.True(t, registry.isEventRcvd("sink", event))
 }
 
 type failingSink struct{}

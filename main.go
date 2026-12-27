@@ -136,17 +136,19 @@ func run() int {
 		log.Fatal().Err(err).Msg("config validation failed")
 	}
 
-	shutdownTelemetry, err := telemetry.Initialize(context.Background())
+	shutdownTelemetry, err := initializeTracing(context.Background(), cfg.DisableTracing)
 	if err != nil {
 		log.Fatal().Err(err).Msg("cannot initialize OpenTelemetry")
 	}
-	defer func() {
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := shutdownTelemetry(shutdownCtx); err != nil {
-			log.Error().Err(err).Msg("failed to flush OpenTelemetry spans")
-		}
-	}()
+	if shutdownTelemetry != nil {
+		defer func() {
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := shutdownTelemetry(shutdownCtx); err != nil {
+				log.Error().Err(err).Msg("failed to flush OpenTelemetry spans")
+			}
+		}()
+	}
 
 	kubecfg, err := kube.GetKubernetesConfig(*kubeconfig)
 	if err != nil {
@@ -256,4 +258,12 @@ func run() int {
 	w.Stop()
 	engine.Stop()
 	return 0
+}
+
+func initializeTracing(ctx context.Context, disabled bool) (func(context.Context) error, error) {
+	if disabled {
+		log.Info().Msg("OpenTelemetry tracing disabled")
+		return nil, nil
+	}
+	return telemetry.Initialize(ctx)
 }

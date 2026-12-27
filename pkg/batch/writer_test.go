@@ -2,12 +2,31 @@ package batch
 
 import (
 	"context"
+	"slices"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 )
+
+type recordedBatches struct {
+	mu    sync.Mutex
+	items [][]int
+}
+
+func (r *recordedBatches) append(items []int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.items = append(r.items, slices.Clone(items))
+}
+
+func (r *recordedBatches) snapshot() [][]int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.items)
+}
 
 func TestSimpleWriter(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -86,28 +105,27 @@ func TestSimpleInterval(t *testing.T) {
 			Interval:   time.Millisecond * 20,
 		}
 
-		allItems := make([][]int, 0)
+		var allItems recordedBatches
 		w := NewWriter(cfg, func(ctx context.Context, items []int) []bool {
 			resp := make([]bool, len(items))
 			for idx := range resp {
 				resp[idx] = true
 			}
 
-			allItems = append(allItems, items)
+			allItems.append(items)
 			return resp
 		})
 
 		w.Start()
 		w.Submit(1, 2)
 		synctest.Sleep(time.Millisecond * 5)
-		assert.Len(t, allItems, 0)
+		assert.Empty(t, allItems.snapshot())
 
 		synctest.Sleep(time.Millisecond * 50)
-		assert.Len(t, allItems, 1)
-		assert.Equal(t, allItems[0], []int{1, 2})
+		assert.Equal(t, [][]int{{1, 2}}, allItems.snapshot())
 
 		w.Stop()
-		assert.Len(t, allItems, 1)
+		assert.Len(t, allItems.snapshot(), 1)
 	})
 }
 
@@ -119,14 +137,14 @@ func TestIntervalComplex(t *testing.T) {
 			Interval:   time.Millisecond * 20,
 		}
 
-		allItems := make([][]int, 0)
+		var allItems recordedBatches
 		w := NewWriter(cfg, func(ctx context.Context, items []int) []bool {
 			resp := make([]bool, len(items))
 			for idx := range resp {
 				resp[idx] = true
 			}
 
-			allItems = append(allItems, items)
+			allItems.append(items)
 			return resp
 		})
 
@@ -134,14 +152,13 @@ func TestIntervalComplex(t *testing.T) {
 		w.Submit(1, 2)
 		synctest.Sleep(time.Millisecond * 5)
 		w.Submit(3, 4)
-		assert.Len(t, allItems, 0)
+		assert.Empty(t, allItems.snapshot())
 
 		synctest.Sleep(time.Millisecond * 50)
-		assert.Len(t, allItems, 1)
-		assert.Equal(t, allItems[0], []int{1, 2, 3, 4})
+		assert.Equal(t, [][]int{{1, 2, 3, 4}}, allItems.snapshot())
 
 		w.Stop()
-		assert.Len(t, allItems, 1)
+		assert.Len(t, allItems.snapshot(), 1)
 	})
 }
 
@@ -153,14 +170,14 @@ func TestIntervalComplexAfterFlush(t *testing.T) {
 			Interval:   time.Millisecond * 20,
 		}
 
-		allItems := make([][]int, 0)
+		var allItems recordedBatches
 		w := NewWriter(cfg, func(ctx context.Context, items []int) []bool {
 			resp := make([]bool, len(items))
 			for idx := range resp {
 				resp[idx] = true
 			}
 
-			allItems = append(allItems, items)
+			allItems.append(items)
 			return resp
 		})
 
@@ -168,17 +185,15 @@ func TestIntervalComplexAfterFlush(t *testing.T) {
 		w.Submit(1, 2)
 		synctest.Sleep(time.Millisecond * 5)
 		w.Submit(3, 4)
-		assert.Len(t, allItems, 0)
+		assert.Empty(t, allItems.snapshot())
 
 		synctest.Sleep(time.Millisecond * 50)
-		assert.Len(t, allItems, 1)
-		assert.Equal(t, allItems[0], []int{1, 2, 3, 4})
+		assert.Equal(t, [][]int{{1, 2, 3, 4}}, allItems.snapshot())
 
 		w.Submit(5, 6, 7)
 		w.Stop()
 
-		assert.Len(t, allItems, 2)
-		assert.Equal(t, allItems[1], []int{5, 6, 7})
+		assert.Equal(t, [][]int{{1, 2, 3, 4}, {5, 6, 7}}, allItems.snapshot())
 	})
 }
 
@@ -190,29 +205,24 @@ func TestRetry(t *testing.T) {
 			Interval:   time.Millisecond * 10,
 		}
 
-		allItems := make([][]int, 0)
+		var allItems recordedBatches
 		w := NewWriter(cfg, func(ctx context.Context, items []int) []bool {
 			resp := make([]bool, len(items))
 			for idx := range resp {
 				resp[idx] = items[idx] != 2
 			}
 
-			allItems = append(allItems, items)
+			allItems.append(items)
 			return resp
 		})
 
 		w.Start()
 		w.Submit(1, 2, 3)
 		synctest.Wait()
-		assert.Len(t, allItems, 0)
+		assert.Empty(t, allItems.snapshot())
 
 		synctest.Sleep(time.Millisecond * 200)
-		assert.Len(t, allItems, 4)
-
-		assert.Equal(t, allItems[0], []int{1, 2, 3})
-		assert.Equal(t, allItems[1], []int{2})
-		assert.Equal(t, allItems[2], []int{2})
-		assert.Equal(t, allItems[3], []int{2})
+		assert.Equal(t, [][]int{{1, 2, 3}, {2}, {2}, {2}}, allItems.snapshot())
 		w.Stop()
 	})
 }

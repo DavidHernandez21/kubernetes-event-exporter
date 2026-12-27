@@ -89,7 +89,7 @@ jobs:
         run: go build -v .
 
       - name: Test
-        run: go test ./...
+        run: go test -race ./...
 
   integration-sqs:
     name: Integration SQS
@@ -114,7 +114,7 @@ jobs:
         id: go
 
       - name: Test SQS integration
-        run: go test -tags=integration ./pkg/sinks -run ^TestSQSSinkLocalStack$
+        run: go test -race -tags=integration ./pkg/sinks -run ^TestSQSSinkLocalStack$
 
   integration-sns:
     name: Integration SNS
@@ -139,7 +139,7 @@ jobs:
         id: go
 
       - name: Test SNS integration
-        run: go test -tags=integration ./pkg/sinks -run ^TestSNSSinkLocalStack$
+        run: go test -race -tags=integration ./pkg/sinks -run ^TestSNSSinkLocalStack$
 
   integration-firehose:
     name: Integration Firehose
@@ -164,7 +164,7 @@ jobs:
         id: go
 
       - name: Test Firehose integration
-        run: go test -tags=integration ./pkg/sinks -run ^TestFirehoseSinkLocalStack$
+        run: go test -race -tags=integration ./pkg/sinks -run ^TestFirehoseSinkLocalStack$
 
   integration-eventbridge:
     name: Integration EventBridge
@@ -189,7 +189,7 @@ jobs:
         id: go
 
       - name: Test EventBridge integration
-        run: go test -tags=integration ./pkg/sinks -run ^TestEventBridgeSinkLocalStack$
+        run: go test -race -tags=integration ./pkg/sinks -run ^TestEventBridgeSinkLocalStack$
 
   integration-kinesis:
     name: Integration Kinesis
@@ -214,7 +214,7 @@ jobs:
         id: go
 
       - name: Test Kinesis integration
-        run: go test -tags=integration ./pkg/sinks -run ^TestKinesisSinkLocalStack$
+        run: go test -race -tags=integration ./pkg/sinks -run ^TestKinesisSinkLocalStack$
 
   integration-opscenter:
     name: Integration OpsCenter
@@ -239,4 +239,4 @@ jobs:
         id: go
 
       - name: Test OpsCenter integration
-        run: go test -tags=integration ./pkg/sinks -run ^TestOpsCenterSinkLocalStack$
+        run: go test -race -tags=integration ./pkg/sinks -run ^TestOpsCenterSinkLocalStack$

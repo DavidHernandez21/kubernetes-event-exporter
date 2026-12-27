@@ -79,12 +79,16 @@ func (r *ChannelBasedReceiverRegistry) sendBounded(ctx context.Context, name str
 
 	select {
 	case ch <- Delivery{Ctx: dispatchCtx, Event: *event}:
-		dispatchSpan.AddEvent("receiver.queue.enqueue", trace.WithAttributes(queueAttributes("enqueued")...))
+		if dispatchSpan.IsRecording() {
+			dispatchSpan.AddEvent("receiver.queue.enqueue", trace.WithAttributes(queueAttributes("enqueued")...))
+		}
 	default:
-		attributes := queueAttributes("dropped")
-		dispatchSpan.AddEvent("receiver.queue.enqueue", trace.WithAttributes(attributes...))
-		dispatchSpan.AddEvent("receiver.queue.full", trace.WithAttributes(attributes...))
-		dispatchSpan.SetStatus(codes.Error, "receiver queue full")
+		if dispatchSpan.IsRecording() {
+			attributes := queueAttributes("dropped")
+			dispatchSpan.AddEvent("receiver.queue.enqueue", trace.WithAttributes(attributes...))
+			dispatchSpan.AddEvent("receiver.queue.full", trace.WithAttributes(attributes...))
+			dispatchSpan.SetStatus(codes.Error, "receiver queue full")
+		}
 		if r.MetricsStore != nil {
 			metrics.IncWithTrace(dispatchCtx, r.MetricsStore.ReceiverQueueDrops.WithLabelValues(name))
 		}
@@ -126,9 +130,11 @@ func (r *ChannelBasedReceiverRegistry) Register(name string, receiver sinks.Sink
 				span.SetAttributes(attribute.String("k8s.event.receiver", name))
 				err := receiver.Send(ctx, &delivery.Event)
 				if err != nil {
-					span.RecordError(err)
-					span.SetStatus(codes.Error, "sink delivery failed")
-					span.AddEvent("sink.delivery.error", trace.WithAttributes(attribute.String("error.type", fmt.Sprintf("%T", err))))
+					if span.IsRecording() {
+						span.RecordError(err)
+						span.SetStatus(codes.Error, "sink delivery failed")
+						span.AddEvent("sink.delivery.error", trace.WithAttributes(attribute.String("error.type", fmt.Sprintf("%T", err))))
+					}
 					metrics.IncWithTrace(ctx, r.MetricsStore.SendErrors)
 					log.Debug().Err(err).Str("sink", name).Str("event", delivery.Event.Message).Msg("Cannot send event")
 				}

@@ -40,8 +40,8 @@ func (r *Route) ProcessEvent(ctx context.Context, ev *kube.EnhancedEvent, regist
 
 	// If all matches are satisfied, we can send them down to the rabbit hole
 	if matchesAll {
-		for _, subRoute := range r.Routes {
-			subRoute.ProcessEvent(ctx, ev, registry)
+		for i := range r.Routes {
+			r.Routes[i].ProcessEvent(ctx, ev, registry)
 		}
 	}
 }
