@@ -284,3 +284,17 @@ func BenchmarkMatchesEvent_WithoutPrecompile(b *testing.B) {
 		rule.MatchesEvent(&ev)
 	}
 }
+
+func BenchmarkSubRoute(b *testing.B) {
+	route := Route{Routes: []Route{
+		{Routes: []Route{{}, {}}},
+		{},
+	}}
+	event := &kube.EnhancedEvent{}
+	ctx := context.Background()
+
+	b.ReportAllocs()
+	for b.Loop() {
+		route.ProcessEvent(ctx, event, nil)
+	}
+}
