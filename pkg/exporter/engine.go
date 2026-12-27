@@ -56,7 +56,9 @@ func NewEngine(config *Config, registry ReceiverRegistry) *Engine {
 func (e *Engine) OnEvent(event *kube.EnhancedEvent) {
 	ctx, span := tracer.Start(context.Background(), "kubernetes.event.process", trace.WithSpanKind(trace.SpanKindConsumer))
 	defer span.End()
-	span.SetAttributes(eventAttributes(event, e.emitObjectMetadata)...)
+	if span.IsRecording() {
+		span.SetAttributes(eventAttributes(event, e.emitObjectMetadata)...)
+	}
 
 	routeCtx, routeSpan := tracer.Start(ctx, "kubernetes.event.route", trace.WithSpanKind(trace.SpanKindInternal))
 	defer routeSpan.End()

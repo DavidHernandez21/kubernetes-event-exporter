@@ -74,6 +74,9 @@ type Config struct {
 	// EmitObjectMetadata controls whether object labels, annotations, and owner
 	// references are included in OpenTelemetry spans.
 	EmitObjectMetadata bool `yaml:"emitObjectMetadata,omitempty"`
+
+	// DisableTracing disables OpenTelemetry tracing and trace propagation.
+	DisableTracing bool `yaml:"disableTracing,omitempty"`
 }
 
 func (c *Config) SetDefaults() {

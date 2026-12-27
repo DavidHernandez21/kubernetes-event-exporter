@@ -1,5 +1,7 @@
 logLevel: debug
 logFormat: json
+# Set to true to disable OpenTelemetry tracing and trace propagation.
+disableTracing: false
 maxEventAgeSeconds: 10
 # Opt in to bounded, non-blocking receiver queues only after adding queueCapacity to every receiver.
 # New events are dropped when a queue is full.

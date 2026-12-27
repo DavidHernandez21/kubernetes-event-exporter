@@ -25,9 +25,11 @@ func (s *SyncRegistry) SendEvent(ctx context.Context, name string, event *kube.E
 	span.SetAttributes(attribute.String("k8s.event.receiver", name))
 	err := s.reg[name].Send(ctx, event)
 	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "sink delivery failed")
-		span.AddEvent("sink.delivery.error", trace.WithAttributes(attribute.String("error.type", fmt.Sprintf("%T", err))))
+		if span.IsRecording() {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "sink delivery failed")
+			span.AddEvent("sink.delivery.error", trace.WithAttributes(attribute.String("error.type", fmt.Sprintf("%T", err))))
+		}
 		if s.MetricsStore != nil {
 			metrics.IncWithTrace(ctx, s.MetricsStore.SendErrors)
 		}

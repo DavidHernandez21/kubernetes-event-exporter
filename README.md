@@ -16,6 +16,14 @@ High-level architecture diagrams are available in the `docs/` folder:
 
 ## OpenTelemetry Traces
 
+Tracing is enabled by default and exports spans to `127.0.0.1:4317`, unless
+`OTEL_EXPORTER_OTLP_ENDPOINT` specifies another endpoint. To disable tracing, trace propagation,
+and trace exemplars while keeping regular metrics and event delivery enabled, set:
+
+```yaml
+disableTracing: true
+```
+
 The exporter creates a `kubernetes.event.process` consumer span for each event. The span includes event fields and
 object reference counts by default. To include the involved object's labels, annotations, and owner references, set
 `emitObjectMetadata` in the application configuration:
